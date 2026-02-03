@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>跳房子：小行星导航问题详解</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+    color: #e0e6ed;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 2rem;
+    color: #64b5f6;
+    margin-bottom: 10px;
+    text-shadow: 0 0 20px rgba(100, 181, 246, 0.5);
+  }
+
+  .subtitle {
+    text-align: center;
+    color: #90a4ae;
+    font-size: 0.95rem;
+    margin-bottom: 30px;
+  }
+
+  /* Navigation Tabs */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 30px;
+  }
+
+  .tab {
+    background: rgba(255, 255, 255, 0.05);
+    border: 2px solid rgba(100, 181, 246, 0.3);
+    color: #90a4ae;
+    padding: 10px 20px;
+    border-radius: 25px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.3s;
+    backdrop-filter: blur(10px);
+  }
+
+  .tab:hover {
+    border-color: #64b5f6;
+    color: #64b5f6;
+    transform: translateY(-2px);
+  }
+
+  .tab.active {
+    background: linear-gradient(135deg, #42a5f5 0%, #1e88e5 100%);
+    border-color: #42a5f5;
+    color: white;
+    box-shadow: 0 4px 15px rgba(66, 165, 245, 0.4);
+  }
+
+  /* Content Cards */
+  .card {
+    background: rgba(26, 35, 58, 0.9);
+    border: 1px solid rgba(100, 181, 246, 0.2);
+    border-radius: 20px;
+    padding: 30px;
+    margin-bottom: 20px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(10px);
+  }
+
+  .card.hidden { display: none; }
+
+  .card h2 {
+    color: #64b5f6;
+    font-size: 1.5rem;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .badge {
+    background: linear-gradient(135deg, #42a5f5 0%, #1e88e5 100%);
+    color: white;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: bold;
+  }
+
+  .description {
+    color: #b0bec5;
+    line-height: 1.8;
+    margin-bottom: 25px;
+    font-size: 0.95rem;
+  }
+
+  .description strong {
+    color: #64b5f6;
+  }
+
+  /* Simulation Canvas */
+  .sim-container {
+    background: rgba(10, 14, 39, 0.8);
+    border: 2px solid rgba(100, 181, 246, 0.3);
+    border-radius: 15px;
+    padding: 20px;
+    margin: 25px 0;
+    position: relative;
+  }
+
+  canvas {
+    display: block;
+    margin: 0 auto;
+    border-radius: 10px;
+    box-shadow: 0 0 30px rgba(100, 181, 246, 0.2);
+  }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    background: linear-gradient(135deg, #42a5f5 0%, #1e88e5 100%);
+    color: white;
+    border: none;
+    padding: 10px 25px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.3s;
+    box-shadow: 0 4px 15px rgba(66, 165, 245, 0.3);
+  }
+
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(66, 165, 245, 0.5);
+  }
+
+  .btn:active {
+    transform: translateY(0);
+  }
+
+  .btn.secondary {
+    background: linear-gradient(135deg, #66bb6a 0%, #43a047 100%);
+    box-shadow: 0 4px 15px rgba(102, 187, 106, 0.3);
+  }
+
+  .btn.secondary:hover {
+    box-shadow: 0 6px 20px rgba(102, 187, 106, 0.5);
+  }
+
+  /* Info Boxes */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 15px;
+    margin: 20px 0;
+  }
+
+  .info-box {
+    background: rgba(100, 181, 246, 0.1);
+    border: 1px solid rgba(100, 181, 246, 0.3);
+    border-radius: 12px;
+    padding: 15px;
+  }
+
+  .info-box h3 {
+    color: #64b5f6;
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+  }
+
+  .info-box p {
+    color: #b0bec5;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+
+  .formula {
+    background: rgba(255, 255, 255, 0.05);
+    border-left: 3px solid #64b5f6;
+    padding: 15px;
+    margin: 15px 0;
+    font-family: 'Courier New', monospace;
+    color: #81c784;
+    border-radius: 5px;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: center;
+    margin-top: 15px;
+    font-size: 0.85rem;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .legend-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+  }
+
+  /* Stats Display */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 15px;
+  }
+
+  .stat {
+    background: rgba(100, 181, 246, 0.1);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+
+  .stat-value {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #64b5f6;
+  }
+
+  .stat-label {
+    font-size: 0.75rem;
+    color: #90a4ae;
+    margin-top: 4px;
+  }
+
+  /* Code Block */
+  .code-block {
+    background: rgba(10, 14, 39, 0.8);
+    border: 1px solid rgba(100, 181, 246, 0.2);
+    border-radius: 10px;
+    padding: 20px;
+    overflow-x: auto;
+    margin: 15px 0;
+  }
+
+  .code-block pre {
+    color: #e0e6ed;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+
+  .kw { color: #ff6b9d; }
+  .fn { color: #4fc3f7; }
+  .cm { color: #66bb6a; }
+  .num { color: #ffd54f; }
+  .str { color: #ce93d8; }
+
+  /* Navigation Arrows */
+  .nav-arrows {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 30px;
+  }
+
+  .nav-btn {
+    background: rgba(100, 181, 246, 0.2);
+    border: 2px solid rgba(100, 181, 246, 0.4);
+    color: #64b5f6;
+    padding: 10px 20px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.3s;
+  }
+
+  .nav-btn:hover:not(:disabled) {
+    background: rgba(100, 181, 246, 0.3);
+    border-color: #64b5f6;
+    transform: translateX(0);
+  }
+
+  .nav-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  .nav-btn.prev:hover:not(:disabled) { transform: translateX(-5px); }
+  .nav-btn.next:hover:not(:disabled) { transform: translateX(5px); }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🚀 跳房子：小行星导航</h1>
+  <p class="subtitle">理解问题与解答策略</p>
+
+  <div class="tabs" id="tabs"></div>
+
+  <!-- Step 0: Problem Overview -->
+  <div class="card" id="step-0">
+    <h2><span class="badge">问题</span> 任务概述</h2>
+    <div class="description">
+      你的飞船引擎在小行星带中失灵了。你只能通过<strong>在小行星之间跳跃</strong>来导航。目标：通过跳跃到移动的小行星上，到达顶部边界（地球/家园基地）。
+    </div>
+
+    <div class="info-grid">
+      <div class="info-box">
+        <h3>🎯 Part A: 估计 (70%)</h3>
+        <p>使用时刻 t 的噪声传感器读数，预测小行星在时刻 t+1 的位置。</p>
+      </div>
+      <div class="info-box">
+        <h3>🐸 Part B: 导航 (30%)</h3>
+        <p>选择下一个要跳到的小行星，逐步靠近顶部边界。</p>
+      </div>
+      <div class="info-box">
+        <h3>⚙️ 物理模型</h3>
+        <p>小行星运动遵循：x(t) = c_pos + c_vel·t + ½·c_acc·t²</p>
+      </div>
+      <div class="info-box">
+        <h3>🎲 挑战</h3>
+        <p>传感器读数有噪声！你必须过滤噪声才能准确追踪小行星运动。</p>
+      </div>
+    </div>
+
+    <div class="sim-container">
+      <canvas id="overview-canvas" width="600" height="400"></canvas>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-color" style="background: #78909c;"></div>
+          <span>小行星</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: #42a5f5;"></div>
+          <span>飞船</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: #66bb6a;"></div>
+          <span>家园基地（目标）</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: #ffa726;"></div>
+          <span>跳跃范围</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn" onclick="resetOverview()">重置模拟</button>
+        <button class="btn secondary" onclick="stepOverview()">前进一步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 1: Physics Model -->
+  <div class="card hidden" id="step-1">
+    <h2><span class="badge">物理</span> 小行星运动模型</h2>
+    <div class="description">
+      每个小行星遵循<strong>匀加速运动方程</strong>。理解这个模型对预测至关重要。
+    </div>
+
+    <div class="formula">
+x(t) = x₀ + vₓ·t + ½·aₓ·t²<br>
+y(t) = y₀ + vᵧ·t + ½·aᵧ·t²
+    </div>
+
+    <div class="info-grid">
+      <div class="info-box">
+        <h3>📍 位置 (x₀, y₀)</h3>
+        <p>小行星在 t=0 时刻的初始位置</p>
+      </div>
+      <div class="info-box">
+        <h3>⚡ 速度 (vₓ, vᵧ)</h3>
+        <p>移动的速率和方向</p>
+      </div>
+      <div class="info-box">
+        <h3>🚀 加速度 (aₓ, aᵧ)</h3>
+        <p>速度的变化率（恒定）</p>
+      </div>
+      <div class="info-box">
+        <h3>⏱️ 时间步长</h3>
+        <p>dt = 1 秒/步</p>
+      </div>
+    </div>
+
+    <div class="sim-container">
+      <canvas id="physics-canvas" width="600" height="400"></canvas>
+      <div class="stats" id="physics-stats"></div>
+      <div class="controls">
+        <button class="btn" onclick="resetPhysics()">重置</button>
+        <button class="btn secondary" onclick="animatePhysics()">动画演示</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: The Noise Problem -->
+  <div class="card hidden" id="step-2">
+    <h2><span class="badge">挑战</span> 噪声观测</h2>
+    <div class="description">
+      你的传感器不能给你完美的测量值。每个观测都添加了<strong>随机噪声</strong>。你必须从这些噪声读数中估计真实的位置和运动。
+    </div>
+
+    <div class="sim-container">
+      <canvas id="noise-canvas" width="600" height="400"></canvas>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-color" style="background: #78909c;"></div>
+          <span>真实位置</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: #f44336; opacity: 0.6;"></div>
+          <span>噪声测量值</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: #4caf50;"></div>
+          <span>滤波后估计</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn" onclick="resetNoise()">重置</button>
+        <button class="btn secondary" onclick="addNoisePoint()">添加测量值</button>
+        <button class="btn" onclick="animateNoise()">自动运行</button>
+      </div>
+    </div>
+
+    <div class="info-box" style="margin-top: 20px;">
+      <h3>为什么这很重要</h3>
+      <p>如果你直接相信噪声测量值，你的预测会非常不准确。你需要一个<strong>滤波器</strong>来平滑噪声并提取真实的运动模式。</p>
+    </div>
+  </div>
+
+  <!-- Step 3: Kalman Filter Solution -->
+  <div class="card hidden" id="step-3">
+    <h2><span class="badge">解决方案</span> 卡尔曼滤波方法</h2>
+    <div class="description">
+      <strong>卡尔曼滤波器</strong>是从噪声测量中估计状态的最优解决方案。它维护一个概率分布来表示小行星可能在哪里。
+    </div>
+
+    <div class="info-grid">
+      <div class="info-box">
+        <h3>1️⃣ 预测步骤</h3>
+        <p>使用物理模型预测小行星应该在哪里：x_pred = x + v·dt + ½·a·dt²</p>
+      </div>
+      <div class="info-box">
+        <h3>2️⃣ 更新步骤</h3>
+        <p>使用卡尔曼增益融合预测和新测量：x_new = x_pred + K·(测量值 - x_pred)</p>
+      </div>
+      <div class="info-box">
+        <h3>📊 状态向量</h3>
+        <p>为每个小行星跟踪 [x, vₓ, aₓ, y, vᵧ, aᵧ]</p>
+      </div>
+      <div class="info-box">
+        <h3>🎯 卡尔曼增益 (K)</h3>
+        <p>基于不确定性在预测和测量之间平衡信任度</p>
+      </div>
+    </div>
+
+    <div class="code-block">
+      <pre><span class="cm"># 简化的卡尔曼滤波器</span>
+<span class="kw">def</span> <span class="fn">更新估计</span>(状态, 测量值):
+    <span class="cm"># 预测下一位置</span>
+    x_pred = 状态[<span class="str">'x'</span>] + 状态[<span class="str">'vx'</span>] * dt + <span class="num">0.5</span> * 状态[<span class="str">'ax'</span>] * dt**<span class="num">2</span>
+    
+    <span class="cm"># 计算卡尔曼增益</span>
+    K = 不确定性 / (不确定性 + 测量噪声)
+    
+    <span class="cm"># 更新位置（融合预测 + 测量）</span>
+    x_new = x_pred + K * (测量值 - x_pred)
+    
+    <span class="cm"># 从位置变化更新速度</span>
+    vx_new = (x_new - 状态[<span class="str">'x'</span>]) / dt
+    
+    <span class="cm"># 从速度变化更新加速度</span>
+    ax_new = (vx_new - 状态[<span class="str">'vx'</span>]) / dt
+    
+    <span class="kw">return</span> x_new, vx_new, ax_new</pre>
+    </div>
+
+    <div class="sim-container">
+      <canvas id="kalman-canvas" width="600" height="400"></canvas>
+      <div class="stats" id="kalman-stats"></div>
+      <div class="controls">
+        <button class="btn" onclick="resetKalman()">重置</button>
+        <button class="btn secondary" onclick="stepKalman()">单步执行</button>
+        <button class="btn" onclick="runKalman()">运行滤波器</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4: Jump Strategy -->
+  <div class="card hidden" id="step-4">
+    <h2><span class="badge">Part B</span> 跳跃选择策略</h2>
+    <div class="description">
+      有了良好的位置估计后，你现在需要决定<strong>下一步跳到哪个小行星</strong>。目标是高效地到达顶部边界（家园基地）。
+    </div>
+
+    <div class="info-grid">
+      <div class="info-box">
+        <h3>✅ 约束：跳跃距离</h3>
+        <p>只能跳到 jump_distance 半径范围内的小行星</p>
+      </div>
+      <div class="info-box">
+        <h3>✅ 约束：边界</h3>
+        <p>不能跳到场地边界外的小行星</p>
+      </div>
+      <div class="info-box">
+        <h3>🎯 主要目标</h3>
+        <p>最大化向上（Y）的进展，朝向家园基地</p>
+      </div>
+      <div class="info-box">
+        <h3>🧠 策略：贪心 + 前瞻</h3>
+        <p>选择向上移动且未来轨迹良好的小行星</p>
+      </div>
+    </div>
+
+    <div class="code-block">
+      <pre><span class="cm"># 跳跃选择的评分函数</span>
+<span class="kw">def</span> <span class="fn">评分小行星</span>(当前位置, 预测位置, 速度):
+    <span class="cm"># 1. Y方向进展（最重要）</span>
+    y_进展 = 预测位置[<span class="num">1</span>] - 当前位置[<span class="num">1</span>]
+    
+    <span class="cm"># 2. 未来速度（偏好向上移动的小行星）</span>
+    未来_vy = 速度[<span class="str">'vy'</span>] + 速度[<span class="str">'ay'</span>] * <span class="num">2</span>
+    
+    <span class="cm"># 3. X偏离惩罚（靠近中心）</span>
+    x_中心 = (x_最小 + x_最大) / <span class="num">2</span>
+    x_惩罚 = <span class="fn">abs</span>(预测位置[<span class="num">0</span>] - x_中心)
+    
+    <span class="cm"># 综合评分</span>
+    评分 = <span class="num">10</span> * y_进展 + <span class="num">5</span> * 未来_vy - <span class="num">2</span> * x_惩罚
+    
+    <span class="kw">return</span> 评分</pre>
+    </div>
+
+    <div class="sim-container">
+      <canvas id="jump-canvas" width="600" height="400"></canvas>
+      <div class="stats" id="jump-stats"></div>
+      <div class="controls">
+        <button class="btn" onclick="resetJump()">重置</button>
+        <button class="btn secondary" onclick="stepJump()">下一跳</button>
+        <button class="btn" onclick="autoJump()">自动导航</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 5: Complete Solution -->
+  <div class="card hidden" id="step-5">
+    <h2><span class="badge">总结</span> 完整解决方案流程</h2>
+    <div class="description">
+      综合起来：完整系统使用卡尔曼滤波进行估计，使用贪心评分进行导航。
+    </div>
+
+    <div class="info-grid">
+      <div class="info-box">
+        <h3>步骤 1: 初始化</h3>
+        <p>首次观测时为每个小行星创建卡尔曼滤波器状态</p>
+      </div>
+      <div class="info-box">
+        <h3>步骤 2: 预测</h3>
+        <p>使用物理模型 + 卡尔曼滤波器预测 t+1 位置</p>
+      </div>
+      <div class="info-box">
+        <h3>步骤 3: 评分</h3>
+        <p>基于多个标准评估每个可达小行星</p>
+      </div>
+      <div class="info-box">
+        <h3>步骤 4: 跳跃</h3>
+        <p>选择得分最高的小行星并执行跳跃</p>
+      </div>
+    </div>
+
+    <div class="formula">
+<strong>需要调优的关键参数：</strong><br>
+• 测量噪声 (σ_测量) ≈ 0.1<br>
+• 过程噪声 (σ_过程) ≈ 0.05<br>
+• 加速度平滑因子 ≈ 0.7<br>
+• Y进展权重 ≈ 10.0<br>
+• 速度权重 ≈ 5.0<br>
+• X惩罚权重 ≈ -2.0
+    </div>
+
+    <div class="code-block">
+      <pre><span class="cm"># 每个时间步的完整工作流程</span>
+<span class="kw">def</span> <span class="fn">导航一步</span>(观测值, 飞船数据):
+    <span class="cm"># Part A: 预测小行星位置</span>
+    预测 = {}
+    <span class="kw">for</span> 小行星ID, (x_观测, y_观测) <span class="kw">in</span> 观测值.items():
+        <span class="cm"># 运行卡尔曼滤波器</span>
+        状态 = <span class="fn">卡尔曼更新</span>(小行星ID, x_观测, y_观测)
+        
+        <span class="cm"># 预测 t+1 位置</span>
+        x_下一 = 状态[<span class="str">'x'</span>] + 状态[<span class="str">'vx'</span>] + <span class="num">0.5</span> * 状态[<span class="str">'ax'</span>]
+        y_下一 = 状态[<span class="str">'y'</span>] + 状态[<span class="str">'vy'</span>] + <span class="num">0.5</span> * 状态[<span class="str">'ay'</span>]
+        预测[小行星ID] = (x_下一, y_下一)
+    
+    <span class="cm"># Part B: 选择最佳跳跃目标</span>
+    最佳小行星 = <span class="kw">None</span>
+    最佳评分 = -<span class="num">无穷</span>
+    
+    <span class="kw">for</span> 小行星ID, 预测位置 <span class="kw">in</span> 预测.items():
+        <span class="kw">if</span> <span class="fn">可达</span>(预测位置, 飞船数据[<span class="str">'跳跃距离'</span>]):
+            评分 = <span class="fn">评分小行星</span>(当前位置, 预测位置, 状态)
+            <span class="kw">if</span> 评分 > 最佳评分:
+                最佳评分 = 评分
+                最佳小行星 = 小行星ID
+    
+    <span class="kw">return</span> 最佳小行星, 预测</pre>
+    </div>
+
+    <div class="info-box" style="margin-top: 20px;">
+      <h3>🎓 关键要点</h3>
+      <p><strong>1.</strong> 永远不要相信原始测量值——始终过滤噪声<br>
+      <strong>2.</strong> 准确建模物理（位置 + 速度 + 加速度）<br>
+      <strong>3.</strong> 在跳跃评分中平衡多个目标<br>
+      <strong>4.</strong> 先在简单案例上测试，然后扩展到复杂场景</p>
+    </div>
+  </div>
+
+  <div class="nav-arrows">
+    <button class="nav-btn prev" id="prevBtn" onclick="navigate(-1)">← Previous</button>
+    <button class="nav-btn next" id="nextBtn" onclick="navigate(1)">Next →</button>
+  </div>
+</div>
+
+<script>
+// State management
+let currentStep = 0;
+const totalSteps = 6;
+
+// Tab navigation
+const steps = [
+  { id: 0, label: '🎯 概述' },
+  { id: 1, label: '⚙️ 物理' },
+  { id: 2, label: '🎲 噪声问题' },
+  { id: 3, label: '🔬 卡尔曼滤波' },
+  { id: 4, label: '🐸 跳跃策略' },
+  { id: 5, label: '✅ 总结' }
+];
+
+function initTabs() {
+  const tabsContainer = document.getElementById('tabs');
+  steps.forEach(step => {
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (step.id === 0 ? ' active' : '');
+    tab.textContent = step.label;
+    tab.onclick = () => goToStep(step.id);
+    tabsContainer.appendChild(tab);
+  });
+}
+
+function goToStep(stepNum) {
+  document.getElementById(`step-${currentStep}`).classList.add('hidden');
+  currentStep = stepNum;
+  document.getElementById(`step-${currentStep}`).classList.remove('hidden');
+  
+  document.querySelectorAll('.tab').forEach((tab, idx) => {
+    tab.classList.toggle('active', idx === currentStep);
+  });
+  
+  document.getElementById('prevBtn').disabled = currentStep === 0;
+  document.getElementById('nextBtn').disabled = currentStep === totalSteps - 1;
+  
+  // Initialize canvas when switching to that step
+  if (stepNum === 0) initOverview();
+  if (stepNum === 1) initPhysics();
+  if (stepNum === 2) initNoise();
+  if (stepNum === 3) initKalman();
+  if (stepNum === 4) initJump();
+}
+
+function navigate(dir) {
+  const newStep = currentStep + dir;
+  if (newStep >= 0 && newStep < totalSteps) {
+    goToStep(newStep);
+  }
+}
+
+// ==================== Step 0: Overview ====================
+let overviewState = { t: 0, ship: null, asteroids: [] };
+
+function initOverview() {
+  const canvas = document.getElementById('overview-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  
+  overviewState.ship = { x: 300, y: 50, asteroid: null };
+  overviewState.asteroids = [];
+  for (let i = 0; i < 8; i++) {
+    overviewState.asteroids.push({
+      id: i,
+      x: 100 + Math.random() * 400,
+      y: 100 + Math.random() * 250,
+      vx: (Math.random() - 0.5) * 3,
+      vy: (Math.random() - 0.5) * 2,
+      ax: 0,
+      ay: (Math.random() - 0.5) * 0.2
+    });
+  }
+  overviewState.t = 0;
+  drawOverview();
+}
+
+function drawOverview() {
+  const canvas = document.getElementById('overview-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  
+  ctx.fillStyle = '#0a0e27';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // Homebase
+  ctx.fillStyle = '#66bb6a';
+  ctx.fillRect(0, 0, canvas.width, 30);
+  ctx.fillStyle = '#fff';
+  ctx.font = '14px Arial';
+  ctx.fillText('🏠 家园基地', 10, 20);
+  
+  // Field boundary
+  ctx.strokeStyle = '#455a64';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(50, 30, 500, 340);
+  
+  // Asteroids
+  overviewState.asteroids.forEach(a => {
+    ctx.fillStyle = '#78909c';
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, 15, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.fillStyle = '#fff';
+    ctx.font = '10px Arial';
+    ctx.fillText(a.id, a.x - 4, a.y + 4);
+  });
+  
+  // Spaceship
+  const s = overviewState.ship;
+  ctx.fillStyle = '#42a5f5';
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = '16px Arial';
+  ctx.fillText('🚀', s.x - 8, s.y + 6);
+  
+  // Jump range
+  ctx.strokeStyle = 'rgba(255, 167, 38, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, 80, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function stepOverview() {
+  overviewState.asteroids.forEach(a => {
+    a.x += a.vx;
+    a.y += a.vy;
+    a.vx += a.ax;
+    a.vy += a.ay;
+    
+    // Bounce
+    if (a.x < 50 || a.x > 550) a.vx *= -1;
+    if (a.y < 30 || a.y > 370) a.vy *= -1;
+  });
+  
+  // Simple jump logic
+  if (Math.random() < 0.3) {
+    const reachable = overviewState.asteroids.filter(a => {
+      const dx = a.x - overviewState.ship.x;
+      const dy = a.y - overviewState.ship.y;
+      return Math.sqrt(dx*dx + dy*dy) < 80;
+    });
+    if (reachable.length > 0) {
+      const best = reachable.sort((a, b) => b.y - a.y)[0];
+      overviewState.ship.x = best.x;
+      overviewState.ship.y = best.y;
+    }
+  }
+  
+  overviewState.t++;
+  drawOverview();
+}
+
+function resetOverview() {
+  initOverview();
+}
+
+// ==================== Step 1: Physics ====================
+let physicsState = { t: 0, asteroid: null };
+
+function initPhysics() {
+  physicsState.asteroid = {
+    x0: 100, y0: 300,
+    vx: 3, vy: -2,
+    ax: 0.1, ay: 0.05,
+    trail: []
+  };
+  physicsState.t = 0;
+  drawPhysics();
+}
+
+function drawPhysics() {
+  const canvas = document.getElementById('physics-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  
+  ctx.fillStyle = '#0a0e27';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  const a = physicsState.asteroid;
+  const t = physicsState.t;
+  
+  const x = a.x0 + a.vx * t + 0.5 * a.ax * t * t;
+  const y = a.y0 + a.vy * t + 0.5 * a.ay * t * t;
+  
+  // Trail
+  ctx.strokeStyle = 'rgba(100, 181, 246, 0.3)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  a.trail.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  
+  // Asteroid
+  ctx.fillStyle = '#78909c';
+  ctx.beginPath();
+  ctx.arc(x, y, 20, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Velocity vector
+  ctx.strokeStyle = '#4caf50';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + a.vx * 10, y + a.vy * 10);
+  ctx.stroke();
+  
+  // Acceleration vector
+  ctx.strokeStyle = '#ff9800';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + a.ax * 50, y + a.ay * 50);
+  ctx.stroke();
+  
+  // Stats
+  const statsDiv = document.getElementById('physics-stats');
+  if (statsDiv) {
+    statsDiv.innerHTML = `
+      <div class="stat"><div class="stat-value">${t.toFixed(0)}</div><div class="stat-label">时间 (秒)</div></div>
+      <div class="stat"><div class="stat-value">${x.toFixed(1)}</div><div class="stat-label">X 位置</div></div>
+      <div class="stat"><div class="stat-value">${y.toFixed(1)}</div><div class="stat-label">Y 位置</div></div>
+      <div class="stat"><div class="stat-value">${a.vx.toFixed(2)}</div><div class="stat-label">X 速度</div></div>
+    `;
+  }
+  
+  a.trail.push({x, y});
+  if (a.trail.length > 50) a.trail.shift();
+}
+
+function animatePhysics() {
+  const interval = setInterval(() => {
+    physicsState.t += 0.5;
+    drawPhysics();
+    if (physicsState.t > 30) {
+      clearInterval(interval);
+    }
+  }, 100);
+}
+
+function resetPhysics() {
+  initPhysics();
+}
+
+// ==================== Step 2: Noise ====================
+let noiseState = { true_pos: [], noisy_pos: [], filtered_pos: [], state: null };
+
+function initNoise() {
+  noiseState = {
+    true_pos: [],
+    noisy_pos: [],
+    filtered_pos: [],
+    state: { x: 100, vx: 2, ax: 0.05 },
+    t: 0
+  };
+  drawNoise();
+}
+
+function drawNoise() {
+  const canvas = document.getElementById('noise-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  
+  ctx.fillStyle = '#0a0e27';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // Grid
+  ctx.strokeStyle = 'rgba(100, 181, 246, 0.1)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < canvas.width; i += 50) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, canvas.height);
+    ctx.stroke();
+  }
+  for (let i = 0; i < canvas.height; i += 50) {
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(canvas.width, i);
+    ctx.stroke();
+  }
+  
+  // True trajectory
+  ctx.strokeStyle = '#78909c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  noiseState.true_pos.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  
+  // True points
+  noiseState.true_pos.forEach(p => {
+    ctx.fillStyle = '#78909c';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  
+  // Noisy measurements
+  noiseState.noisy_pos.forEach(p => {
+    ctx.fillStyle = 'rgba(244, 67, 54, 0.6)';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  
+  // Filtered estimate
+  ctx.strokeStyle = '#4caf50';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  noiseState.filtered_pos.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  
+  noiseState.filtered_pos.forEach(p => {
+    ctx.fillStyle = '#4caf50';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function addNoisePoint() {
+  const t = noiseState.t;
+  const s = noiseState.state;
+  
+  // True position
+  const x_true = 100 + s.vx * t + 0.5 * s.ax * t * t;
+  const y_true = 200;
+  noiseState.true_pos.push({ x: x_true, y: y_true });
+  
+  // Noisy measurement
+  const noise = (Math.random() - 0.5) * 20;
+  const x_noisy = x_true + noise;
+  noiseState.noisy_pos.push({ x: x_noisy, y: y_true });
+  
+  // Simple filter (moving average)
+  if (noiseState.noisy_pos.length >= 3) {
+    const recent = noiseState.noisy_pos.slice(-3);
+    const x_filtered = recent.reduce((sum, p) => sum + p.x, 0) / 3;
+    noiseState.filtered_pos.push({ x: x_filtered, y: y_true });
+  }
+  
+  noiseState.t += 5;
+  drawNoise();
+}
+
+function animateNoise() {
+  const interval = setInterval(() => {
+    addNoisePoint();
+    if (noiseState.t > 100) clearInterval(interval);
+  }, 300);
+}
+
+function resetNoise() {
+  initNoise();
+}
+
+// ==================== Step 3: Kalman Filter ====================
+let kalmanState = { measurements: [], estimates: [], true_val: [], state: null, t: 0 };
+
+function initKalman() {
+  kalmanState = {
+    measurements: [],
+    estimates: [],
+    true_val: [],
+    state: { x: 100, vx: 0, ax: 0, P: 1.0 },
+    true_state: { x: 100, vx: 3, ax: 0.1 },
+    t: 0
+  };
+  drawKalman();
+}
+
+function drawKalman() {
+  const canvas = document.getElementById('kalman-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  
+  ctx.fillStyle = '#0a0e27';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // True trajectory
+  ctx.strokeStyle = '#78909c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  kalmanState.true_val.forEach((v, i) => {
+    const x = 50 + i * 10;
+    const y = 350 - v;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  
+  // Measurements
+  kalmanState.measurements.forEach((v, i) => {
+    const x = 50 + i * 10;
+    const y = 350 - v;
+    ctx.fillStyle = 'rgba(244, 67, 54, 0.6)';
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  
+  // Estimates
+  ctx.strokeStyle = '#4caf50';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  kalmanState.estimates.forEach((v, i) => {
+    const x = 50 + i * 10;
+    const y = 350 - v;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  
+  // Legend
+  ctx.fillStyle = '#78909c';
+  ctx.fillRect(420, 20, 15, 15);
+  ctx.fillStyle = '#fff';
+  ctx.font = '12px Arial';
+  ctx.fillText('真实', 440, 32);
+  
+  ctx.fillStyle = 'rgba(244, 67, 54, 0.6)';
+  ctx.fillRect(420, 45, 15, 15);
+  ctx.fillStyle = '#fff';
+  ctx.fillText('测量', 440, 57);
+  
+  ctx.fillStyle = '#4caf50';
+  ctx.fillRect(420, 70, 15, 15);
+  ctx.fillStyle = '#fff';
+  ctx.fillText('估计', 440, 82);
+  
+  // Stats
+  const statsDiv = document.getElementById('kalman-stats');
+  if (statsDiv && kalmanState.estimates.length > 0) {
+    const last_est = kalmanState.estimates[kalmanState.estimates.length - 1];
+    const last_true = kalmanState.true_val[kalmanState.true_val.length - 1];
+    const error = Math.abs(last_est - last_true);
+    
+    statsDiv.innerHTML = `
+      <div class="stat"><div class="stat-value">${kalmanState.t}</div><div class="stat-label">时间步</div></div>
+      <div class="stat"><div class="stat-value">${last_true.toFixed(1)}</div><div class="stat-label">真实位置</div></div>
+      <div class="stat"><div class="stat-value">${last_est.toFixed(1)}</div><div class="stat-label">估计值</div></div>
+      <div class="stat"><div class="stat-value">${error.toFixed(2)}</div><div class="stat-label">误差</div></div>
+    `;
+  }
+}
+
+function stepKalman() {
+  const dt = 1;
+  const ts = kalmanState.true_state;
+  const ks = kalmanState.state;
+  
+  // True position
+  const x_true = ts.x + ts.vx * dt + 0.5 * ts.ax * dt * dt;
+  ts.x = x_true;
+  ts.vx += ts.ax * dt;
+  kalmanState.true_val.push(x_true);
+  
+  // Noisy measurement
+  const noise = (Math.random() - 0.5) * 15;
+  const z = x_true + noise;
+  kalmanState.measurements.push(z);
+  
+  // Kalman filter predict
+  const x_pred = ks.x + ks.vx * dt + 0.5 * ks.ax * dt * dt;
+  
+  // Kalman filter update
+  const measurement_noise = 10;
+  const K = ks.P / (ks.P + measurement_noise);
+  ks.x = x_pred + K * (z - x_pred);
+  ks.vx = (ks.x - (ks.x - ks.vx * dt)) / dt;
+  ks.P = (1 - K) * ks.P + 0.05;
+  
+  kalmanState.estimates.push(ks.x);
+  kalmanState.t++;
+  
+  drawKalman();
+}
+
+function runKalman() {
+  const interval = setInterval(() => {
+    stepKalman();
+    if (kalmanState.t > 40) clearInterval(interval);
+  }, 200);
+}
+
+function resetKalman() {
+  initKalman();
+}
+
+// ==================== Step 4: Jump Strategy ====================
+let jumpState = { ship: null, asteroids: [], goal: null, path: [] };
+
+function initJump() {
+  jumpState = {
+    ship: { x: 300, y: 350 },
+    asteroids: [],
+    goal: 50,
+    path: [{ x: 300, y: 350 }]
+  };
+  
+  for (let i = 0; i < 12; i++) {
+    jumpState.asteroids.push({
+      id: i,
+      x: 80 + Math.random() * 440,
+      y: 80 + Math.random() * 280,
+      vx: (Math.random() - 0.5) * 2,
+      vy: (Math.random() - 0.5) * 3 - 1,
+      score: 0
+    });
+  }
+  
+  drawJump();
+}
+
+function drawJump() {
+  const canvas = document.getElementById('jump-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  
+  ctx.fillStyle = '#0a0e27';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // Homebase
+  ctx.fillStyle = '#66bb6a';
+  ctx.fillRect(0, 0, canvas.width, jumpState.goal);
+  ctx.fillStyle = '#fff';
+  ctx.font = '14px Arial';
+  ctx.fillText('🏠 家园基地', 10, 30);
+  
+  // Path
+  ctx.strokeStyle = 'rgba(66, 165, 245, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  jumpState.path.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  
+  // Asteroids
+  jumpState.asteroids.forEach(a => {
+    ctx.fillStyle = a.score > 0 ? '#81c784' : '#78909c';
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Velocity arrow
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(a.x + a.vx * 8, a.y + a.vy * 8);
+    ctx.stroke();
+  });
+  
+  // Jump range
+  ctx.strokeStyle = 'rgba(255, 167, 38, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.arc(jumpState.ship.x, jumpState.ship.y, 100, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  
+  // Ship
+  ctx.fillStyle = '#42a5f5';
+  ctx.beginPath();
+  ctx.arc(jumpState.ship.x, jumpState.ship.y, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = '18px Arial';
+  ctx.fillText('🚀', jumpState.ship.x - 9, jumpState.ship.y + 7);
+  
+  // Stats
+  const statsDiv = document.getElementById('jump-stats');
+  if (statsDiv) {
+    const distToGoal = jumpState.ship.y - jumpState.goal;
+    statsDiv.innerHTML = `
+      <div class="stat"><div class="stat-value">${jumpState.ship.y.toFixed(0)}</div><div class="stat-label">Y 位置</div></div>
+      <div class="stat"><div class="stat-value">${distToGoal.toFixed(0)}</div><div class="stat-label">距目标距离</div></div>
+      <div class="stat"><div class="stat-value">${jumpState.path.length - 1}</div><div class="stat-label">跳跃次数</div></div>
+    `;
+  }
+}
+
+function stepJump() {
+  // Score asteroids
+  let best = null;
+  let bestScore = -Infinity;
+  
+  jumpState.asteroids.forEach(a => {
+    const dx = a.x - jumpState.ship.x;
+    const dy = a.y - jumpState.ship.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    
+    if (dist <= 100 && dist > 5) {
+      const y_progress = jumpState.ship.y - a.y;
+      const future_vy = a.vy;
+      const score = 10 * y_progress + 5 * future_vy;
+      a.score = score;
+      
+      if (score > bestScore) {
+        bestScore = score;
+        best = a;
+      }
+    } else {
+      a.score = 0;
+    }
+  });
+  
+  if (best) {
+    jumpState.ship.x = best.x;
+    jumpState.ship.y = best.y;
+    jumpState.path.push({ x: best.x, y: best.y });
+  }
+  
+  // Move asteroids
+  jumpState.asteroids.forEach(a => {
+    a.x += a.vx;
+    a.y += a.vy;
+    if (a.x < 50 || a.x > 550) a.vx *= -0.9;
+    if (a.y < 50) a.vy *= -0.9;
+  });
+  
+  drawJump();
+  
+  if (jumpState.ship.y <= jumpState.goal + 10) {
+    setTimeout(() => alert('🎉 成功！到达家园基地！'), 100);
+  }
+}
+
+function autoJump() {
+  const interval = setInterval(() => {
+    stepJump();
+    if (jumpState.ship.y <= jumpState.goal + 10 || jumpState.path.length > 20) {
+      clearInterval(interval);
+    }
+  }, 800);
+}
+
+function resetJump() {
+  initJump();
+}
+
+// Initialize
+initTabs();
+goToStep(0);
+</script>
+
+</body>
+</html>
